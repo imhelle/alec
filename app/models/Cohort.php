@@ -257,7 +257,7 @@ class Cohort extends ar\Cohort
         $labelArray['pubmed_id'] = 'PMID ' . $labelArray['pubmed_id'];
         $labelArray['sex'] = ucfirst($labelArray['sex']);
         
-        return (implode(array_filter($labelArray), ', '));
+        return (implode(', ', array_filter($labelArray)));
     }
     
     public static function getLifespansArray($id)
