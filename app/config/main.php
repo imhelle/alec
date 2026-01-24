@@ -91,6 +91,10 @@ $config = [
                     // Additional options for `Sentry\init`:
 //                    'clientOptions' => ['release' => 'my-project-name@2.3.12']
                 ],
+                [
+                    'class' => 'yii\log\FileTarget',
+                    'levels' => ['error', 'warning'],
+                ],
             ],
         ],
         'cache' => [
@@ -135,18 +139,6 @@ if (getenv('DEBUG')) {
         'class' => 'yii\gii\Module',
         'allowedIPs' => ['*'],
         'generators' => [
-//            'cms_model' => [
-//                'class' => \app\generators\model\Generator::class,
-//                'templates' => [
-//                    'cms_model' => '@app/generator/model/default',
-//                ]
-//            ],
-//            'cms_crud' => [
-//                'class' => \app\generators\crud\Generator::class,
-//                'templates' => [
-//                    'cms_crud' => '@app/generator/crud/default',
-//                ]
-//            ]
         ],
     ];
 }
