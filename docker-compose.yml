@@ -22,7 +22,7 @@ services:
     links:
       - alec
     networks:
-      - default
+      - alec_net
   alec:
     # path to our PHP image that will be built
     build: ./docker/php${PHP_IMAGE_ALTER}
@@ -37,8 +37,7 @@ services:
     image: alec
     command: bash -c "XDEBUG_CONFIG= composer install && php /var/www/console/yii.php migrate --interactive=0 && php-fpm"
     networks:
-      - db_net_alec
-      - default
+      - alec_net
   alec_mysql:
     image: mysql:8.0
     command: mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password --sql_mode="STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION" --sort_buffer_size=20M --init-file /docker-entrypoint-initdb.d/init.sql
@@ -57,21 +56,10 @@ services:
       - ./docker/mysql/charset.cnf:/etc/mysql/conf.d/charset.cnf
       - ./docker/mysql/dump.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
-      - db_net_alec
-  alec_stat_api:
-    build: ./python-app
-    volumes:
-      - ./python-app/app:/code/app
-    container_name: alec_metrics-api
-    environment:
-      PORT: 8800
-    ports:
-      - '8800:80'
-    restart: "no"
+      - alec_net
 
 networks:
-  db_net_alec:
+  alec_net:
     external:
-      name: db_net_alec
-  default:
-    external: false
+      name: alec_net
+  
