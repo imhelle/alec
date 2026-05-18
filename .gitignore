@@ -38,7 +38,4 @@ logs/
 
 node_modules
 app/runtime/
-app/.env
-
-app/assets/css/style.css
-app/assets/css/style.css.map
+/.env
