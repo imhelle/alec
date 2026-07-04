@@ -4,12 +4,12 @@ namespace app\controllers;
 
 use app\domain\services\ChartServiceInterface;
 use app\domain\services\CohortServiceInterface;
+use app\domain\valueObjects\CohortFilter;
 use app\infrastructure\MetricsApiInterface;
 use app\models\Cohort;
 use app\models\SavedLink;
 use app\modules\contribute\models\LoginForm;
 use Yii;
-use yii\db\Exception;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
 use yii\web\Controller;
@@ -109,26 +109,26 @@ class SiteController extends Controller
                 $charts = json_decode($savedLink->chart, true);
             }
         }
-        $allControlsCoordinates = $this->chartService->getCoordinates($this->cohortService->getDataFromQuery('active_substance_id is null'));
-        
+        $allControlsCoordinates = $this->chartService->getCoordinates(
+            $this->cohortService->getLifespans(CohortFilter::allControls())
+        );
+
         $cohortSearchModel = new Cohort();
         $cohortDataProvider = $cohortSearchModel->search(Yii::$app->request->queryParams);
-        $cohortDataQuery = $cohortDataProvider->query->prepare(Yii::$app->db->queryBuilder)->createCommand()->rawSql;
-        $cohortIndex = strpos(strtolower($cohortDataQuery), 'where');
-        $cohortQuery = $cohortIndex !== false ? substr($cohortDataQuery, $cohortIndex + 5) : '';
-        
-        $lifespans = $this->cohortService->getDataFromQuery($cohortQuery);
+        $cohortFilter = CohortFilter::fromQueryParams(Yii::$app->request->queryParams);
+
+        $lifespans = $this->cohortService->getLifespans($cohortFilter);
         $coordinates = $this->chartService->getCoordinates($lifespans);
         $median = $this->chartService->getMedian($lifespans);
         $total = $this->cohortService->getActiveCount();
-        
+
         if (Yii::$app->request->isAjax && Yii::$app->request->getQueryParam('getCoords') == 1) {
-            $label = $this->cohortService->buildLabelByQuery($cohortQuery);
+            $label = $this->cohortService->buildLabel($cohortFilter);
             return (json_encode(['label' => $label, 'coords' => $coordinates, 'median' => $median]));
         }
 
         if (Yii::$app->request->getQueryParam('getFile') == 1) {
-            $this->sendFile($cohortQuery, $lifespans);
+            return $this->sendFile($cohortFilter, $lifespans);
         }
 
         return $this->render('index', [
@@ -141,20 +141,18 @@ class SiteController extends Controller
         ]);
     }
     
-    private function sendFile($cohortQuery, $data)
+    private function sendFile(CohortFilter $filter, array $data): Response
     {
-        $label = preg_replace("/[^A-Za-z0-9]+/", '_', $this->cohortService->buildLabelByQuery($cohortQuery));
-        $file = fopen('php://memory', 'w');
+        $label = preg_replace("/[^A-Za-z0-9]+/", '_', $this->cohortService->buildLabel($filter));
+        $handle = fopen('php://temp', 'w');
         foreach ($data as $line) {
-            fputcsv($file, [$line]);
+            fputcsv($handle, [$line]);
         }
-        fseek($file, 0);
-        header("Cache-Control: must-revalidate");
-        header("Pragma: must-revalidate");
-        header("Content-type: text/csv");
-        header("Content-disposition: attachment; filename=$label.csv");
-        fpassthru($file);
-        exit();
+        rewind($handle);
+        $csv = stream_get_contents($handle);
+        fclose($handle);
+
+        return Yii::$app->response->sendContentAsFile($csv, "$label.csv", ['mimeType' => 'text/csv']);
     }
     
     public function actionChart($link)

@@ -85,7 +85,6 @@ class UploadedData extends Model
 //        if (!$this->files) {
 //            throw new InvalidArgumentException('Upload error, no files uploaded');
 //        }
-//        var_dump($this->studyFile);
         if (!$this->studyFile) {
             throw new InvalidArgumentException('No study file provided');
         }

@@ -12,7 +12,7 @@ class ChartService implements ChartServiceInterface
         $totalCount = count($data);
         $counter = 1;
         foreach ($data as $drug) {
-            $y = ($counter / $totalCount) * 100;
+            $y = (float)(($counter / $totalCount) * 100);
             $coordinates[] = ['x' => (int)$drug, 'y' => $y];
             $counter++;
         }

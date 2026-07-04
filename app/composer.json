@@ -53,6 +53,11 @@
             "app\\": "."
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "app\\tests\\": "tests/"
+        }
+    },
     "repositories": [
         {
             "type": "composer",

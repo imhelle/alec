@@ -13,12 +13,7 @@ use yii\data\ActiveDataProvider;
  */
 class Cohort extends ar\Cohort
 {
-    private array $lifespanValues;
-
-    public static function getActiveCount(): int
-    {
-        return (int)self::find()->where(['enabled' => 1])->count();
-    }
+    private array $lifespanValues = [];
 
     public static function saveFromUploadedData($data, $studyId, $studyData): Cohort
     {
@@ -59,7 +54,7 @@ class Cohort extends ar\Cohort
         $model->user_id = $userId;
         $model->source = 'upload';
         if (!$model->save()) {
-            var_dump($model->errors);
+            throw new \RuntimeException('Cohort save failed: ' . json_encode($model->errors));
         }
 
         return $model;
@@ -108,7 +103,6 @@ class Cohort extends ar\Cohort
             ->andFilterWhere(['like', 'dosage', $this->dosage])
             ->andFilterWhere(['like', '{{%cohort}}.remarks', $this->remarks])
             ->andFilterWhere(['like', 'age_of_start', $this->age_of_start]);
-//        var_dump($query); die;
 
 //        if($this->selectedStrains) {
 //            $query->andFilterWhere(['in', 'strain', $this->selectedStrains]);
@@ -155,46 +149,5 @@ class Cohort extends ar\Cohort
         return $this->lifespanValues;
     }
 
-    public static function getDetailsForLabel($query): array
-    {
-        return self::find()
-            ->where($query)
-            ->orderBy('age_of_start desc')
-            ->select(['age_of_start', 'age_unit', 'dosage'])
-            ->asArray()
-            ->all();
-    }
-    
-    public static function getDataFromQuery($query): array
-    {
-        return self::find()
-            ->leftJoin('{{%lifespan}}', '{{%lifespan}}.cohort_id={{%cohort}}.id')
-            ->leftJoin('{{%strain}}', '{{%cohort}}.strain_id={{%strain}}.id')
-            ->select('{{%lifespan}}.age')
-            ->where($query)
-            ->orderBy('age desc')
-            ->column();
-    }
-    
-    public static function getDetailsForLabelById($cohortId): ar\Cohort|array|null
-    {
-        return self::find()
-            ->select(['{{%study}}.pubmed_id',
-                '{{%strain}}.name strain_name', '{{%cohort}}.sex', '{{%active_substance}}.name substance_name',
-                '{{%cohort}}.sex', '{{%cohort}}.dosage', 'site'])
-            ->leftJoin('{{%study}}', '{{%cohort}}.study_id={{%study}}.id')
-            ->leftJoin('{{%strain}}', '{{%cohort}}.strain_id={{%strain}}.id')
-            ->leftJoin('{{%active_substance}}', '{{%cohort}}.active_substance_id={{%active_substance}}.id')
-            ->where(['{{%cohort}}.id' => $cohortId])
-            ->asArray()
-            ->one();
-    }
-    
-    public static function getLifespansArray($id): array
-    {
-        $lifespans = array_map('intval', Lifespan::find()->where(['cohort_id' => $id])->select('age')->column());
-        arsort($lifespans);
-        return array_values($lifespans);
-    }
 }
 
