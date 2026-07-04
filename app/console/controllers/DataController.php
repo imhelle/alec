@@ -12,7 +12,6 @@ use app\models\Study;
 use app\models\Taxonomy;
 use yii\console\Controller;
 use yii\db\Exception;
-use yii\db\Transaction;
 
 class DataController extends Controller
 {
@@ -62,7 +61,6 @@ class DataController extends Controller
             ->all();
         $dwellingId = DwellingType::findOrCreateByName('cage')->id;
         $taxonomyId = Taxonomy::findOrCreateByName('mouse')->id;
-//        echo $from; die;
         $counter = 0;
         foreach ($oldExperiments as $oldExperiment) {
             $counter++;
@@ -98,12 +96,11 @@ class DataController extends Controller
                 . $oldExperiment->sex . ' '
                 . $oldExperiment->site . ' '
                 . $oldExperiment->group;
-            $cohort->timestamp = date('Y-m-d H:i:s'); 
-            $cohort->save();
-            if(!$cohort->save()) {
-                var_dump($cohort->errors);
+            $cohort->timestamp = date('Y-m-d H:i:s');
+            if (!$cohort->save()) {
+                $this->stderr(json_encode($cohort->errors) . PHP_EOL);
                 $transaction->rollBack();
-                exit();
+                return;
             }
             
             $ages = ExperimentOld::find()->select('age')->where([

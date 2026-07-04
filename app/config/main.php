@@ -120,6 +120,7 @@ $config = [
                 return new app\infrastructure\MetricsApi(getenv('METRICS_API_URL'));
             },
             app\domain\services\ChartServiceInterface::class => app\infrastructure\services\ChartService::class,
+            app\domain\repositories\CohortRepositoryInterface::class => app\infrastructure\repositories\CohortRepository::class,
             app\domain\services\CohortServiceInterface::class => app\infrastructure\services\CohortService::class,
         ]
     ],

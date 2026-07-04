@@ -8,7 +8,6 @@ use yii\widgets\ActiveForm;
 /* @var $model app\modules\contribute\models\Cohort */
 /* @var $form yii\widgets\ActiveForm */
 $lifespans = $model->getLifespansArray();
-var_dump($lifespans);
 ?>
 
 <?php $form = ActiveForm::begin(); ?>

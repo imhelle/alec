@@ -2,56 +2,43 @@
 
 namespace app\infrastructure\services;
 
+use app\domain\repositories\CohortRepositoryInterface;
 use app\domain\services\CohortServiceInterface;
+use app\domain\valueObjects\CohortFilter;
 use app\models\ActiveSubstance;
-use app\models\Cohort;
 use app\models\Strain;
 
 class CohortService implements CohortServiceInterface
 {
+    public function __construct(private readonly CohortRepositoryInterface $cohortRepository) {}
+
     public function getActiveCount(): int
     {
-        return Cohort::getActiveCount();
+        return $this->cohortRepository->countActive();
     }
 
-    /**
-     * @param string $query raw SQL query for searching cohorts
-     * @return string
-     */
-    public function buildLabelByQuery(string $query): string
+    public function buildLabel(CohortFilter $filter): string
     {
-        if ($query == " (`enabled`=1) AND (`active_substance_id` IS NULL)") {
+        if ($filter->controlOnly && $this->hasNoOtherCriteria($filter)) {
             return 'All controls';
         }
-        $label = trim(str_replace(['`', '%', '(', ')', '\''], '', $query));
-        $label = str_replace([' AND '], ', ', $label);
-        $label = str_replace([' LIKE '], '=', $label);
-
-        preg_match('/strain_id=(\d+)/', $label, $strainMatches);
-        preg_match('/active_substance_id=(\d+)/', $label, $substanceMatches);
-        preg_match('/age_of_start=(\d+)/', $label, $startMatches);
-        preg_match('/year=(\d+)/', $label, $yearMatches);
-        preg_match('/sex=([^,]+)/', $label, $sexMatches);
-        preg_match('/site=([^,]+)/', $label, $siteMatches);
-        preg_match('/dosage=[^,]*(,|$)/', $label, $dosageMatches);
 
         $labelArray = [];
-        if ($strainMatches) {
-            $strainName = Strain::getName($strainMatches[1]);
-            $labelArray[] = $strainName;
+
+        if ($filter->strainId !== null) {
+            $labelArray[] = Strain::getName($filter->strainId);
         }
-        if ($sexMatches) {
-            $labelArray[] = ucfirst($sexMatches[1]);
+        if ($filter->sex !== null) {
+            $labelArray[] = ucfirst($filter->sex);
         }
-        if (str_contains($label, 'active_substance_id IS NULL')) {
+        if ($filter->controlOnly) {
             $labelArray[] = 'Control';
         }
-        if ($substanceMatches) {
-            $substanceName = ActiveSubstance::getName($substanceMatches[1]);
-            $labelArray[] = $substanceName;
+        if ($filter->activeSubstanceId !== null) {
+            $labelArray[] = ActiveSubstance::getName($filter->activeSubstanceId);
         }
-        if ($startMatches || $dosageMatches) {
-            $cohorts = Cohort::getDetailsForLabel($query);
+        if ($filter->ageOfStart !== null || $filter->dosage !== null) {
+            $cohorts = $this->cohortRepository->findLabelDetailsByFilter($filter);
             $ages = [];
             $dosages = [];
             foreach ($cohorts as $cohort) {
@@ -59,49 +46,61 @@ class CohortService implements CohortServiceInterface
                 $ages[$age] = $age;
                 $dosages[$cohort['dosage']] = $cohort['dosage'];
             }
-            if ($dosageMatches) {
+            if ($filter->dosage !== null) {
                 $labelArray[] = implode(', ', $dosages);
             }
-            if ($startMatches) {
-                $starts = implode(', ', $ages);
-                $labelArray[] = "from {$starts}";
+            if ($filter->ageOfStart !== null) {
+                $labelArray[] = 'from ' . implode(', ', $ages);
             }
         }
-        if ($yearMatches) {
-            $labelArray[] = $yearMatches[1];
+        if ($filter->year !== null) {
+            $labelArray[] = $filter->year;
         }
-        if ($siteMatches) {
-            $labelArray[] = $siteMatches[1];
+        if ($filter->site !== null) {
+            $labelArray[] = $filter->site;
         }
-        $label = implode(', ', $labelArray);
-        return !$label ? 'All' : $label;
+
+        return $labelArray ? implode(', ', $labelArray) : 'All';
     }
 
     public function buildLabelById(int $cohortId): string
     {
-        $labelArray = Cohort::getDetailsForLabelById($cohortId);
+        $details = $this->cohortRepository->findLabelDetailsById($cohortId);
 
-        if (empty($labelArray)) {
+        if (empty($details)) {
             return '';
         }
 
-        if (!$labelArray['substance_name']) {
-            $labelArray['substance_name'] = 'Control';
+        if (!$details['substance_name']) {
+            $details['substance_name'] = 'Control';
         }
 
-        $labelArray['pubmed_id'] = 'PMID ' . $labelArray['pubmed_id'];
-        $labelArray['sex'] = ucfirst($labelArray['sex']);
+        $details['pubmed_id'] = 'PMID ' . $details['pubmed_id'];
+        $details['sex'] = ucfirst($details['sex']);
 
-        return (implode(', ', array_filter($labelArray)));
+        return implode(', ', array_filter($details));
     }
 
-    public function getDataFromQuery(string $query): array
+    public function getLifespans(CohortFilter $filter): array
     {
-        return Cohort::getDataFromQuery($query);
+        return $this->cohortRepository->findLifespansByFilter($filter);
     }
 
     public function getLifespansArray(int $id): array
     {
-        return Cohort::getLifespansArray($id);
+        return $this->cohortRepository->findLifespanAgesById($id);
+    }
+
+    private function hasNoOtherCriteria(CohortFilter $filter): bool
+    {
+        return $filter->cohortId === null
+            && $filter->strainId === null
+            && $filter->sex === null
+            && $filter->activeSubstanceId === null
+            && $filter->site === null
+            && $filter->dosage === null
+            && $filter->year === null
+            && $filter->ageOfStart === null
+            && $filter->remarks === null;
     }
 }
