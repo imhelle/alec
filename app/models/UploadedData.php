@@ -85,7 +85,6 @@ class UploadedData extends Model
 //        if (!$this->files) {
 //            throw new InvalidArgumentException('Upload error, no files uploaded');
 //        }
-//        var_dump($this->studyFile);
         if (!$this->studyFile) {
             throw new InvalidArgumentException('No study file provided');
         }
@@ -114,7 +113,7 @@ class UploadedData extends Model
             $cohortData = Excel::import($file->tempName, [
                 'setFirstRecordAsKeys' => false
             ]);
-            $cohort = Cohort::saveFromData($cohortData, $study->id, $studyData);
+            $cohort = Cohort::saveFromUploadedData($cohortData, $study->id, $studyData);
             
             $lifespanFile = $this->lifespanFiles[$number];
             $lifespanData = Excel::import($lifespanFile->tempName, [

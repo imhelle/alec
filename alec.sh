@@ -50,5 +50,5 @@ echo "COMPOSE_ARGS '$COMPOSE_ARGS'"
 ALEC_UID=$uid:$gid
 export ALEC_UID PHP_IMAGE_ALTER CLIENT_HOST
 
-docker network create db_net_alec || true
+docker network create alec_net || true
 docker-compose $COMPOSE_ARGS

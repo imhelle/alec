@@ -64,7 +64,7 @@ $config = [
             'baseUrl' =>  getenv('BASE_URL') ? '/' . getenv('BASE_URL') . '/runtime/assets' : '/runtime/assets',
         ],
         'user' => [
-            'identityClass' => \app\modules\contribute\models\User::class,
+            'identityClass' => User::class,
             'enableAutoLogin' => true,
             'loginUrl' => getenv('BASE_URL') ? '/' . getenv('BASE_URL') . '/login' : '/login',
             'identityCookie' => ['name' => '_identity-alec', 'httpOnly' => true],
@@ -91,6 +91,10 @@ $config = [
                     // Additional options for `Sentry\init`:
 //                    'clientOptions' => ['release' => 'my-project-name@2.3.12']
                 ],
+                [
+                    'class' => 'yii\log\FileTarget',
+                    'levels' => ['error', 'warning'],
+                ],
             ],
         ],
         'cache' => [
@@ -110,6 +114,16 @@ $config = [
             // 'cache' => 'cache',
         ],
     ],
+    'container' => [
+        'definitions' => [
+            app\infrastructure\MetricsApiInterface::class => function (\yii\di\Container $container) {
+                return new app\infrastructure\MetricsApi(getenv('METRICS_API_URL'));
+            },
+            app\domain\services\ChartServiceInterface::class => app\infrastructure\services\ChartService::class,
+            app\domain\repositories\CohortRepositoryInterface::class => app\infrastructure\repositories\CohortRepository::class,
+            app\domain\services\CohortServiceInterface::class => app\infrastructure\services\CohortService::class,
+        ]
+    ],
     'defaultRoute' => 'cms/index',
     'params' => $params,
     'runtimePath' => __DIR__ . '/../runtime',
@@ -128,18 +142,6 @@ if (getenv('DEBUG')) {
         'class' => 'yii\gii\Module',
         'allowedIPs' => ['*'],
         'generators' => [
-//            'cms_model' => [
-//                'class' => \app\generators\model\Generator::class,
-//                'templates' => [
-//                    'cms_model' => '@app/generator/model/default',
-//                ]
-//            ],
-//            'cms_crud' => [
-//                'class' => \app\generators\crud\Generator::class,
-//                'templates' => [
-//                    'cms_crud' => '@app/generator/crud/default',
-//                ]
-//            ]
         ],
     ];
 }

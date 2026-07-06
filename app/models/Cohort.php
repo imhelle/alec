@@ -2,27 +2,29 @@
 
 namespace app\models;
 
-use moonland\phpexcel\Excel;
+use Yii;
 use yii\data\ActiveDataProvider;
-use yii\web\UploadedFile;
 
+/**
+ *
+ * @property-read mixed $medLifespan
+ * @property-read mixed $maxLifespan
+ * @property-read mixed $minLifespan
+ */
 class Cohort extends ar\Cohort
 {
-    public $searchStudy;
-    private $lifespanValues;
+    private array $lifespanValues = [];
 
-    public static function getActiveCount()
-    {
-        return self::find()->where(['enabled' => 1])->count();
-    }
-
-    public static function saveFromData($data, $studyId, $studyData)
+    public static function saveFromUploadedData($data, $studyId, $studyData): Cohort
     {
         $dwellingId = DwellingType::findOrCreateByName(UploadedData::getRowValue('Type of dwelling', $data))->id;
-        $taxonomyId = Taxonomy::findOrCreateByName(UploadedData::getRowValue('Taxonomy name', $data))->id;
+        $taxonomyId = Taxonomy::findOrCreateByNameAndUniprot(
+            UploadedData::getRowValue('Taxonomy name', $data),
+            UploadedData::getRowValue('Taxonomy ID', $data)
+        )->id;
         $strainId = Strain::findOrCreateByNameAndTax(UploadedData::getRowValue('Strain', $data), $taxonomyId)->id;
         $activeSubstanceId = ActiveSubstance::findOrCreateByName(UploadedData::getRowValue('Active substance name', $data))->id;
-        $userId = \Yii::$app->user->getIsGuest() ? 'guest_' . \Yii::$app->request->userIP : \Yii::$app->user->id;
+        $userId = Yii::$app->user->getIsGuest() ? 'guest_' . Yii::$app->request->userIP : Yii::$app->user->id;
 
         $model = new self();
         $model->study_id = $studyId;
@@ -50,14 +52,15 @@ class Cohort extends ar\Cohort
         $model->health_parameters = null;
         $model->timestamp = date('Y-m-d H:i:s');
         $model->user_id = $userId;
+        $model->source = 'upload';
         if (!$model->save()) {
-            var_dump($model->errors);
+            throw new \RuntimeException('Cohort save failed: ' . json_encode($model->errors));
         }
 
         return $model;
     }
 
-    public function search($params)
+    public function search($params): ActiveDataProvider
     {
         $query = self::find()->where(['enabled' => 1]);
         $query->leftJoin('{{%strain}}', '{{%cohort}}.strain_id={{%strain}}.id');
@@ -76,7 +79,7 @@ class Cohort extends ar\Cohort
         ]);
 
         if (isset($this->age)) {
-            if (strpos($this->age, '>') !== false || strpos($this->age, '<') !== false) {
+            if (str_contains($this->age, '>') || str_contains($this->age, '<')) {
                 $age = ltrim($this->age, '><=');
                 $operator = str_replace($age, '', $this->age);
                 $query->andFilterCompare('age', $age, $operator);
@@ -100,7 +103,6 @@ class Cohort extends ar\Cohort
             ->andFilterWhere(['like', 'dosage', $this->dosage])
             ->andFilterWhere(['like', '{{%cohort}}.remarks', $this->remarks])
             ->andFilterWhere(['like', 'age_of_start', $this->age_of_start]);
-//        var_dump($query); die;
 
 //        if($this->selectedStrains) {
 //            $query->andFilterWhere(['in', 'strain', $this->selectedStrains]);
@@ -113,12 +115,6 @@ class Cohort extends ar\Cohort
                 'pageSize' => 8,
             ],
         ]);
-
-        if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
-            return $dataProvider;
-        }
 
         return $dataProvider;
     }
@@ -141,7 +137,7 @@ class Cohort extends ar\Cohort
         return max($this->getLifespanValues());
     }
 
-    public function getLifespanValues()
+    public function getLifespanValues(): array
     {
         if (!$this->lifespanValues) {
             $this->lifespanValues = Lifespan::find()
@@ -153,69 +149,5 @@ class Cohort extends ar\Cohort
         return $this->lifespanValues;
     }
 
-    public static function buildLabel($query)
-    {
-        
-        if ($query == " (`enabled`=1) AND (`active_substance_id` IS NULL)") {
-            return 'All controls';
-        }
-        $label = trim(str_replace(['`', '%', '(', ')', '\''], '', $query));
-        $label = str_replace([' AND '], ', ', $label);
-        $label = str_replace([' LIKE '], '=', $label);
-
-        preg_match('/strain_id=(\d+)/', $label, $strainMatches);
-        preg_match('/active_substance_id=(\d+)/', $label, $substanceMatches);
-        preg_match('/age_of_start=(\d+)/', $label, $startMatches);
-        preg_match('/year=(\d+)/', $label, $yearMatches);
-        preg_match('/sex=([^,]+)/', $label, $sexMatches);
-        preg_match('/site=([^,]+)/', $label, $siteMatches);
-        preg_match('/dosage=[^,]*(,|$)/', $label, $dosageMatches);
-
-        $labelArray = [];
-        if ($strainMatches) {
-            $strainName = Strain::getName($strainMatches[1]);
-            $labelArray[] = $strainName;
-        }
-        if ($sexMatches) {
-            $labelArray[] = ucfirst($sexMatches[1]);
-        }
-        if (strpos($label, 'active_substance_id IS NULL') !== false) {
-            $labelArray[] = 'Control';
-        }
-        if ($substanceMatches) {
-            $substanceName = ActiveSubstance::getName($substanceMatches[1]);
-            $labelArray[] = $substanceName;
-        }
-        if ($startMatches | $dosageMatches) {
-            $cohorts = self::find()
-                ->where($query)
-                ->orderBy('age_of_start desc')
-                ->select(['age_of_start', 'age_unit', 'dosage'])
-                ->asArray()
-                ->all();
-            $ages = [];
-            $dosages = [];
-            foreach ($cohorts as $cohort) {
-                $age = $cohort['age_of_start'] . ' ' . $cohort['age_unit'];
-                $ages[$age] = $age;
-                $dosages[$cohort['dosage']] = $cohort['dosage'];
-            }
-            if ($dosageMatches) {
-                $labelArray[] = implode(', ', $dosages);
-            }
-            if ($startMatches) {
-                $starts = implode(', ', $ages);
-                $labelArray[] = "from {$starts}";
-            }
-        }
-        if ($yearMatches) {
-            $labelArray[] = $yearMatches[1];
-        }
-        if ($siteMatches) {
-            $labelArray[] = $siteMatches[1];
-        }
-        $label = implode(', ', $labelArray);
-        return !$label ? 'All' : $label;
-    }
 }
 

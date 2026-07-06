@@ -160,8 +160,6 @@ class AuthController extends Controller
         $model = new SignupForm();
         if ($model->load(Yii::$app->request->post()) && $model->signup()) {
             Yii::$app->session->setFlash('success', 'Thank you for registration. Please check your inbox for verification email.');
-//            echo 1111;
-//            var_dump(Yii::$app->getHomeUrl());
             return $this->render('signupSuccess', [
                 'model' => $model,
             ]);
