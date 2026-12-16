@@ -91,6 +91,12 @@ $config = [
                     'class' => notamedia\sentry\SentryTarget::class,
                     'dsn' => getenv('SENTRY_DSN'),
                     'levels' => ['error', 'warning'],
+                    // "not found" / "forbidden" come mostly from bots probing random paths;
+                    // they are not application errors and would only eat the Sentry quota
+                    'except' => [
+                        'yii\web\HttpException:403',
+                        'yii\web\HttpException:404',
+                    ],
                     'context' => true,
                     // Additional options for `Sentry\init`:
 //                    'clientOptions' => ['release' => 'my-project-name@2.3.12']
