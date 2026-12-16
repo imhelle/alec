@@ -128,16 +128,21 @@ $config = [
 
 if (getenv('DEBUG')) {
     // configuration adjustments for 'dev' environment
+    // debug panel and Gii (code generator!) are only for the machine they run on, or for the addresses
+    // listed in DEBUG_ALLOWED_IPS (e.g. the Docker gateway in a local setup); never "*"
+    $debugIps = array_filter(array_map('trim', explode(',', (string)getenv('DEBUG_ALLOWED_IPS'))));
+    $debugIps = $debugIps ?: ['127.0.0.1', '::1'];
+
     $config['bootstrap'][] = 'debug';
     $config['modules']['debug'] = [
         'class' => 'yii\debug\Module',
-        'allowedIPs' => ['*'],
+        'allowedIPs' => $debugIps,
     ];
 
     $config['bootstrap'][] = 'gii';
     $config['modules']['gii'] = [
         'class' => 'yii\gii\Module',
-        'allowedIPs' => ['*'],
+        'allowedIPs' => $debugIps,
         'generators' => [
 //            'cms_model' => [
 //                'class' => \app\generators\model\Generator::class,

@@ -151,9 +151,11 @@ class SiteController extends Controller
         if (!$savedLink) {
             return $this->redirect('/');
         }
-        $operand = $savedLink->url ? '&' : '?';
+        // rows saved before the fix may hold anything; only a plain query string is ever used for the redirect
+        $url = SavedLink::normalizeUrl($savedLink->url) ?: '';
+        $operand = $url ? '&' : '?';
         $baseUrl = getenv('BASE_URL') ? '/' . getenv('BASE_URL') : '';
-        return $this->redirect($baseUrl . '/'.rtrim($savedLink->url, '/') . $operand . 'chart=' . $savedLink->link);
+        return $this->redirect($baseUrl . '/' . $url . $operand . 'chart=' . urlencode($savedLink->link));
     }
     
     
