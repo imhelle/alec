@@ -5,6 +5,7 @@ namespace app\controllers;
 use app\infrastructure\ChartHelper;
 use app\infrastructure\MetricsApi;
 use app\infrastructure\MetricsApiInterface;
+use app\models\ChartSanitizer;
 use app\models\Cohort;
 use app\models\SavedLink;
 use app\modules\contribute\models\LoginForm;
@@ -85,10 +86,12 @@ class SiteController extends Controller
     public function actionIndex()
     {
         $charts = [];
-        if (Yii::$app->request->getQueryParam('chart')) {
-            $savedLink = SavedLink::find()->where(['link' => Yii::$app->request->queryParams['chart']])->one();
+        $chartParam = Yii::$app->request->getQueryParam('chart');
+        if ($chartParam && is_string($chartParam)) {
+            $savedLink = SavedLink::find()->where(['link' => $chartParam])->one();
             if($savedLink && $savedLink->chart) {
-                $charts = json_decode($savedLink->chart, true);
+                // Saved charts end up inside an inline <script>; never trust the stored JSON as is
+                $charts = ChartSanitizer::sanitize($savedLink->chart) ?: [];
             }
         }
         $allControlsCoordinates = ChartHelper::getCoordinates(Cohort::getDataFromQuery('active_substance_id is null'));
