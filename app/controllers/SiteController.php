@@ -166,10 +166,16 @@ class SiteController extends Controller
     public function actionUpload()
     {
         $file = UploadedFile::getInstanceByName('upload');
-        $fileContents = file($file->tempName);
+        if (!$file || $file->hasError) {
+            return json_encode(['error' => 'No file uploaded']);
+        }
         if ($file->type != 'text/csv') {
             return json_encode(['error' => 'Wrong file type']);
         }
+        if ($file->size > 1048576) { // 1 MB is plenty for a column of lifespans
+            return json_encode(['error' => 'File is too large']);
+        }
+        $fileContents = file($file->tempName);
         $survivalData = [];
 	
         foreach ($fileContents as $index => $line) {

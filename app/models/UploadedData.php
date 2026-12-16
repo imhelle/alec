@@ -46,9 +46,12 @@ class UploadedData extends Model
         if (!$files) {
             throw new InvalidArgumentException('Upload error, no files uploaded');
         }
+        // validate everything first: nothing is written to disk for a rejected upload
+        $this->assertValidFiles($files);
         $fileDir = $this->createDirectory();
         foreach ($files as $file) {
-            $file->saveAs($fileDir . '/' . $file->name, false); // save files anyway for debug
+            // keep a copy for moderation, outside of the web root, under a generated name
+            $file->saveAs($fileDir . '/' . bin2hex(random_bytes(4)) . '_' . self::safeName($file->name), false);
             $fileNumber = $this->getFileNumber($file);
             if (strpos($file->name, 'study') !== false) {
                 $this->studyFile = $file;
@@ -61,11 +64,76 @@ class UploadedData extends Model
         $this->checkFiles();
     }
     
+    const MAX_FILES = 100;
+    const MAX_FILE_SIZE = 10485760; // 10 MB
+    private static $allowedMimeTypes = [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/zip',
+        'application/x-zip-compressed',
+        'application/octet-stream',
+    ];
+
+    /**
+     * Only real .xlsx files of a sane size and count are accepted.
+     *
+     * @param UploadedFile[] $files
+     * @throws InvalidArgumentException
+     */
+    private function assertValidFiles(array $files)
+    {
+        if (count($files) > self::MAX_FILES) {
+            throw new InvalidArgumentException('Too many files');
+        }
+        $finfo = function_exists('finfo_open') ? finfo_open(FILEINFO_MIME_TYPE) : false;
+        foreach ($files as $file) {
+            $name = self::safeName($file->name);
+            if ($file->hasError) {
+                throw new InvalidArgumentException("File {$name} was not uploaded correctly");
+            }
+            if (strtolower(pathinfo($file->name, PATHINFO_EXTENSION)) !== 'xlsx') {
+                throw new InvalidArgumentException("File {$name}: only .xlsx files are accepted");
+            }
+            if ($file->size > self::MAX_FILE_SIZE) {
+                throw new InvalidArgumentException("File {$name} is too large");
+            }
+            if ($finfo) {
+                $mime = finfo_file($finfo, $file->tempName);
+                if (!in_array($mime, self::$allowedMimeTypes, true)) {
+                    throw new InvalidArgumentException("File {$name} is not a valid .xlsx file");
+                }
+            }
+            // an .xlsx is a zip archive: check the signature as well
+            $head = file_get_contents($file->tempName, false, null, 0, 4);
+            if ($head !== "PK\x03\x04") {
+                throw new InvalidArgumentException("File {$name} is not a valid .xlsx file");
+            }
+        }
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+    }
+
+    /**
+     * File name that is safe to store and to show in messages.
+     */
+    public static function safeName($name): string
+    {
+        $name = preg_replace('/[^A-Za-z0-9._-]+/', '_', basename((string)$name));
+        return substr($name, 0, 100) ?: 'file';
+    }
+
+    /**
+     * Uploads live outside of the web root (UPLOADS_DIR in .env), under generated
+     * directory names: nothing user-controlled ends up in the path.
+     */
     private function createDirectory(): string
     {
-        $userId = \Yii::$app->user->getIsGuest() ? 'guest_' . \Yii::$app->request->userIP : \Yii::$app->user->id;
-        $fileDir = rtrim(\Yii::getAlias('@app'), '/') . '/uploads/' . $userId . '/' . date('d_m_Y_') . time();
-        mkdir($fileDir, 0777, true);
+        $base = getenv('UPLOADS_DIR') ?: \Yii::getAlias('@runtime') . '/uploads';
+        $owner = \Yii::$app->user->getIsGuest() ? 'guest' : 'user' . (int)\Yii::$app->user->id;
+        $fileDir = rtrim($base, '/') . '/' . $owner . '/' . date('Y_m_d_His_') . bin2hex(random_bytes(4));
+        if (!mkdir($fileDir, 0750, true) && !is_dir($fileDir)) {
+            throw new \RuntimeException('Cannot create upload directory');
+        }
         return $fileDir;
     }
     
@@ -75,7 +143,7 @@ class UploadedData extends Model
             return 0;
         }
         if (count($fileNameArray) > 2 || !is_numeric($fileNameArray[1])) {
-            throw new InvalidArgumentException('Invalid filename ' . $file->name);
+            throw new InvalidArgumentException('Invalid filename ' . self::safeName($file->name));
         }
         return $fileNameArray[1];
     }
