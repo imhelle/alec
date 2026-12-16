@@ -168,12 +168,17 @@ class SiteController extends Controller
             return json_encode(['error' => 'Wrong file type']);
         }
         $survivalData = [];
-        foreach ($fileContents as $line) {
-            $line = trim($line);
+	
+        foreach ($fileContents as $index => $line) {
+            $line = trim($line, " \n\r\t\v\0,;");
             if (!is_numeric($line)) {
+                if ($index == 0) {
+                    continue;
+                }
                 return json_encode(['error' => 'Wrong data format']);
             }
             $survivalData[] = $line;
+            rsort($survivalData);
         }
         $coordinates = ChartHelper::getCoordinates($survivalData);
         $median = $this->getMedian($survivalData);
