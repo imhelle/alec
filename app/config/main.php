@@ -26,7 +26,11 @@ $config = [
     'components' => [
         'request' => [
             'csrfParam' => '_csrf-alec',
-            'cookieValidationKey' => '123',
+            // Secret that signs cookies (CSRF, identity). Must be set in .env; without it Yii refuses to
+            // process requests that need it. Only a local dev setup (ENV=dev AND DEBUG on) may fall back
+            // to a fixed value.
+            'cookieValidationKey' => getenv('COOKIE_VALIDATION_KEY')
+                ?: ((getenv('ENV') === 'dev' && getenv('DEBUG')) ? 'dev-only-cookie-key-do-not-use-in-production' : null),
         ],
         'i18n' => [
             'translations' => [
