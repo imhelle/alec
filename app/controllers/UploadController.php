@@ -37,9 +37,10 @@ class UploadController extends Controller
                 if ($model->validate()) {
                     $model->importToDb();
                 }
-            } catch (\InvalidArgumentException $e) {
-                // validation messages for the contributor (Yii's InvalidArgumentException extends this one);
-                // they may contain pieces of the uploaded data, so escape and shorten them
+            } catch (\yii\base\InvalidArgumentException | \InvalidArgumentException $e) {
+                // validation messages for the contributor (Yii's own exception does not extend the SPL one,
+                // and Lifespan throws the SPL one); they may contain pieces of the uploaded data,
+                // so escape and shorten them
                 Yii::getLogger()->log($e->getMessage() . PHP_EOL . $e->getTraceAsString(), Logger::LEVEL_WARNING);
                 preg_match('/^.{0,300}/su', $e->getMessage(), $short); // mbstring is not guaranteed to be installed
                 return ['error' => htmlspecialchars(isset($short[0]) ? $short[0] : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')];
